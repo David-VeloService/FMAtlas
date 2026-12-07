@@ -164,6 +164,7 @@ window.ATLAS_VAKKEN = [
     sub: 'Schoonmaak · catering · veiligheidszorg',
     year: 1, periods: [2], icon: 'building',
     leren: [
+      ['Lesvideo\'s', 'bvfmb-video.html', 'play'],
       ['Samenvatting', 'bvfmb-samenvatting.html', 'book'],
       ['Begrippenlijst', 'bvfmb-begrippen.html', 'list'],
     ],
