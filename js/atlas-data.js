@@ -211,6 +211,7 @@ window.ATLAS_VAKKEN = [
     sub: 'Inkoopmanagement · verbintenissenrecht',
     year: 1, periods: [3], icon: 'cart',
     leren: [
+      ['Lesvideo\'s', 'inkoop-video.html', 'play'],
       ['Samenvatting inkoop', 'inkoop-samenvatting.html', 'book'],
       ['Begrippenlijst inkoop', 'inkoop-begrippen.html', 'list'],
       ['Samenvatting recht', 'recht-samenvatting.html', 'book'],
