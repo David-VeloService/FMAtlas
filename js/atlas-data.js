@@ -136,6 +136,7 @@ window.ATLAS_VAKKEN = [
     sub: 'FM-basisprincipes · dienstverlening · huisvesting',
     year: 1, periods: [1], icon: 'compass',
     leren: [
+      ['Lesvideo\'s', 'bvfma-video.html', 'play'],
       ['Samenvatting', 'bvfma-samenvatting.html', 'book'],
       ['Begrippenlijst', 'bvfma-begrippen.html', 'list'],
     ],
