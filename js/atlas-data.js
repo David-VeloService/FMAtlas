@@ -179,6 +179,7 @@ window.ATLAS_VAKKEN = [
     sub: 'Investeren · terugverdientijd · kostprijs',
     year: 1, periods: [1, 2], icon: 'coin',
     leren: [
+      ['Lesvideo\'s', 'bedrijfseconomie-video.html', 'play'],
       ['Samenvatting', 'bedrijfseconomie-samenvatting.html', 'book'],
       ['Begrippenlijst', 'bedrijfseconomie-begrippen.html', 'list'],
     ],

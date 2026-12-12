@@ -255,7 +255,7 @@ window.BECO = {
   {
    "cat": "managen",
    "term": "Uurtarief",
-   "def": "De prijs die een klant betaalt per uur. Formule: Kostprijs per uur × (1 + overhead%) × (1 + winst%) × (1 + BTW%). Kostprijs per uur = werkgeverslasten / productieve uren."
+   "def": "De prijs die een klant betaalt per uur. Kostprijs per uur = werkgeverslasten / productieve uren. Overhead en winst zijn allebei een percentage van de kostprijs en tel je erbij op: kostprijs × (1 + overhead% + winst%) is de verkoopprijs exclusief btw; daarover komt de btw. Voorbeeld uit de les: € 38,13 + € 5,72 (15%) + € 7,63 (20%) = € 51,48, met 21% btw € 62,29."
   },
   {
    "cat": "kengetallen",
