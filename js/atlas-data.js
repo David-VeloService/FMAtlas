@@ -151,6 +151,7 @@ window.ATLAS_VAKKEN = [
     sub: 'DESTEP · trends · impact op FM',
     year: 1, periods: [1], icon: 'scope',
     leren: [
+      ['Lesvideo\'s', 'trendwatchers-video.html', 'play'],
       ['Samenvatting', 'trendwatchers-samenvatting.html', 'book'],
       ['Begrippenlijst', 'trendwatchers-begrippen.html', 'list'],
     ],
