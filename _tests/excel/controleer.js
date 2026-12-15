@@ -24,7 +24,7 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.xlsx')).sort()) {
   const want = VERWACHT[naam] || [];
   const mist = want.filter(c => !codes.includes(c));
   const fout = res.bevindingen.filter(b => b.status === 'fout').map(b => b.code);
-  const extra = naam === 'goed' ? fout : fout.filter(c => !want.includes(c));
+  const extra = naam === 'goed' || naam.startsWith('OK_') ? fout : fout.filter(c => !want.includes(c));
   const ok = !mist.length && !extra.length;
   if (!ok) fouten++;
   console.log(ok ? '✓' : '✗', naam.padEnd(22), codes.join(' '), mist.length ? ' MIST ' + mist : '', extra.length ? ' EXTRA ' + extra : '');

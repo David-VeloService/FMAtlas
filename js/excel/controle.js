@@ -18,13 +18,13 @@
 
   const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-  // Zoek de rij waarvan de cel in kolom `col` met `label` begint (hoofdletterongevoelig).
-  function findRow(ws, label, col = 'B', max = 200) {
-    const want = norm(label);
-    for (let r = 1; r <= max; r++) {
-      const c = ws[col + r];
-      if (c && typeof c.v === 'string' && norm(c.v).startsWith(want)) return r;
-    }
+  // Zoek de rij met dit label in kolom `col` (hoofdletterongevoelig). Eerst exact het label uit het
+  // sjabloon, pas daarna een cel die ermee begint: zo wint een aanname als "Kasstroom per jaar: ..."
+  // het niet van de echte rij.
+  function findRow(ws, label, col = 'B', max = 200, kort = label) {
+    const want = norm(label), begin = norm(kort);
+    for (let r = 1; r <= max; r++) { const c = ws[col + r]; if (c && typeof c.v === 'string' && norm(c.v) === want) return r; }
+    for (let r = 1; r <= max; r++) { const c = ws[col + r]; if (c && typeof c.v === 'string' && norm(c.v).startsWith(begin)) return r; }
     return null;
   }
 

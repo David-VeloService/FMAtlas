@@ -119,6 +119,9 @@
     gegevens: 'GEGEVENSTABEL',
   };
 
+  // Labels precies zoals het sjabloon ze schrijft (met toevoeging)
+  const VOL = { cwJaar: LABEL.cwJaar + ' (niet nodig als je NHW gebruikt)', tvt: LABEL.tvt + ' (2 decimalen)' };
+
   // ── Sjabloon ──
   function sjabloon(p) {
     const S = root.FAXlsx.STYLE; const cells = {}; const merges = []; const rowHeights = {};
@@ -149,12 +152,12 @@
     for (let i = 0; i < 6; i++, r++) { put('B' + r, '', S.invul); COLS.forEach(c => put(c + r, '', S.euroInvul)); }
     r++;
     for (const k of ['kasstroom', 'kasTvt', 'cum', 'cwJaar']) {
-      put('B' + r, LABEL[k] + (k === 'cwJaar' ? ' (niet nodig als je NHW gebruikt)' : ''), S.vet);
+      put('B' + r, VOL[k] || LABEL[k], S.vet);
       COLS.forEach(c => put(c + r, '', S.euroInvul)); r++;
     }
     r++;
     put('B' + r, 'UITKOMSTEN', S.kop); ['C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'].forEach(c => put(c + r, '', S.kop)); r++;
-    put('B' + r, LABEL.tvt + ' (2 decimalen)', S.vet); put('E' + r, '', S.decInvul); r++;
+    put('B' + r, VOL.tvt, S.vet); put('E' + r, '', S.decInvul); r++;
     put('B' + r, LABEL.cw, S.vet); put('E' + r, '', S.euroInvul); r++;
     put('B' + r, LABEL.ncw, S.vet); put('E' + r, '', S.euroInvul); r++;
     r++;
@@ -269,7 +272,7 @@
     };
 
     const rij = {};
-    for (const k of ['periode', 'kasstroom', 'kasTvt', 'cum', 'cwJaar', 'tvt', 'cw', 'ncw', 'conclusie', 'gegevens']) rij[k] = C.findRow(ws, LABEL[k]);
+    for (const k of ['periode', 'kasstroom', 'kasTvt', 'cum', 'cwJaar', 'tvt', 'cw', 'ncw', 'conclusie', 'gegevens']) rij[k] = C.findRow(ws, VOL[k] || LABEL[k], 'B', 200, LABEL[k]);
     const kwijt = ['periode', 'kasstroom', 'tvt', 'ncw'].filter(k => !rij[k]);
     if (kwijt.length) return { fatal: 'Ik kan de rijen ' + kwijt.map(k => '"' + LABEL[k] + '"').join(', ') + ' niet vinden. Laat de labels in kolom B van het sjabloon staan.', seed };
 
@@ -361,12 +364,14 @@
     else if (tv === null) say('TL', 'fout', tCel.fout ? { detail: 'De cel geeft een foutmelding.' } : {});
     else {
       if (!tCel.f) say('TF', 'fout');
-      if (C.near(r2(tv), r2(m.tvt), 0.0051)) say('T0', 'goed');
-      else if (!kasOk && tvtEigen !== null && C.near(r2(tv), r2(tvtEigen), 0.0051)) say('TD', 'let op');
+      // Afgerond op 1 decimaal (AFRONDEN(...;1)): valt soms binnen de marge, dus herken het aan de formule.
+      const eenDecimaal = !!tCel.f && ['ROUND', 'ROUNDUP', 'ROUNDDOWN'].some(fn => C.calls(tCel.f, fn).some(args => args[args.length - 1] === '1'));
+      if (eenDecimaal) say('T7', 'fout', { detail: `Jouw uitkomst: ${C.dec(tv, 1)} jaar.` });
+      else if (C.near(tv, m.tvt, 0.0101)) say('T0', 'goed');
+      else if (!kasOk && tvtEigen !== null && C.near(tv, tvtEigen, 0.0101)) say('TD', 'let op');
       else {
         const pats = [...tvtPatronen(m.ksTvt, m.ks), ...(kasOk ? [] : tvtPatronen(eigenTvtRij, ks))];
         const hit = pats.find(x => C.near(tv, x.v, x.code === 'T7' || x.code === 'T2' ? 1e-9 : 0.0051));
-        // T1 en T6 liggen dicht bij goed: bevestig met de formule als die er is
         if (hit && !B.some(b => b.code === hit.code)) say(hit.code, 'fout', { detail: `Jouw uitkomst: ${C.dec(tv)} jaar.` });
         else if (!hit) say('TX', 'fout', { detail: `Jouw uitkomst: ${C.dec(tv)} jaar.`, uitleg: tvtUitleg });
       }
@@ -375,6 +380,8 @@
     // ── NCW ──
     const nCel = C.cell(ws, 'E' + rij.ncw); const nv = C.num(nCel);
     const ncwEigen = ks.every(v => v !== null) ? ncw(ks, m.r) : null;
+    // Marge: factoren op 4 decimalen (zoals de tabel in de dia's) wijken per jaar tot 0,00005 × kasstroom af.
+    const tolN = som => 1 + 0.0001 * som.slice(1).reduce((x, k) => x + Math.abs(k || 0), 0);
     if (nv === null) say('NL', 'fout');
     else {
       if (!nCel.f) say('NF', 'fout');
@@ -383,8 +390,8 @@
       const npv = C.calls(nf, 'NPV');
       const npvJaar0 = npv.some(args => args.slice(1).some(a => C.refs(a).some(rf => rf.c1 <= C.colNum('E') && rf.c2 >= C.colNum('E') && rf.r1 >= rij.periode)));
       const vkvGroot = npv.some(args => { const rf = C.refs(args[0])[0]; const v = rf ? C.num(C.cell(ws, C.addr(rf.c1, rf.r1))) : parseFloat(args[0]); return v > 1; });
-      if (C.near(nv, m.ncw, 1.5)) say('N0', 'goed');
-      else if (!kasOk && C.near(nv, ncwEigen, 1.5)) say('ND', 'let op');
+      if (C.near(nv, m.ncw, tolN(m.ks))) say('N0', 'goed');
+      else if (!kasOk && C.near(nv, ncwEigen, tolN(ks))) say('ND', 'let op');
       else {
         const pats = [...ncwPatronen(m.ks, m.ksTvt, m.r), ...(kasOk || ncwEigen === null ? [] : ncwPatronen(ks, eigenTvtRij, m.r))];
         let hit = pats.find(x => C.near(nv, x.v, 1.5));
@@ -395,7 +402,7 @@
       }
       if (rij.cw && B.some(b => b.code === 'N0' || b.code === 'ND')) {
         const cv = C.num(C.cell(ws, 'E' + rij.cw));
-        if (cv !== null && !C.near(cv, m.cw, 1.5) && !(ncwEigen !== null && C.near(cv, ncwEigen + (-ks[0]), 1.5))) say('CW', 'fout', { detail: `Jouw contante waarde: ${C.eur(cv)}.` });
+        if (cv !== null && !C.near(cv, m.cw, tolN(m.ks)) && !(ncwEigen !== null && C.near(cv, ncwEigen + (-ks[0]), tolN(ks)))) say('CW', 'fout', { detail: `Jouw contante waarde: ${C.eur(cv)}.` });
       }
     }
 
@@ -425,8 +432,8 @@
       const t = C.norm(tekst);
       if (t.length < 40) say('C0', 'fout');
       else {
-        const norm = /\bnorm|\beis\b|\beisen\b|maximaal|(4|vier) jaar/.test(t);
-        const ncwB = /(ncw|netto contante|contante waarde)/.test(t) && /(positief|negatief|groter dan|kleiner dan|[<>] ?0|boven (de )?nul|onder (de )?nul|meer dan nul|minder dan nul)/.test(t);
+        const norm = /\bnorm|\beis\b|\beisen\b|maxima|termijn|(4|vier) jaar|voldoe|overschrijd/.test(t);
+        const ncwB = /(ncw|netto contante|contante waarde)/.test(t) && /(positief|negatief|groter|kleiner|hoger|lager|boven|onder|meer dan|minder dan|[<>]=? ?0|\bnul\b)/.test(t);
         if (!norm) say('C1', 'fout');
         if (!ncwB) say('C2', 'fout');
         if (norm && ncwB) say('COK', 'goed');
