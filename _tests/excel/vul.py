@@ -1,0 +1,71 @@
+"""Vult het sjabloon met een goede uitwerking en met varianten met één bekende fout.
+Gebruik: python3 -I vul.py <sjabloon.xlsx> <uitmap> <tvt_jaar_k> <tvt>
+(tvt_jaar_k = aantal hele jaren voor het terugverdienjaar, uit maak-sjabloon.js)"""
+import sys, copy, json, openpyxl
+src, out, k = sys.argv[1], sys.argv[2], int(sys.argv[3])
+C = ['E', 'F', 'G', 'H', 'I', 'J']
+CONCL = 'De terugverdientijd ligt boven de norm van maximaal 4 jaar. De NCW is positief, dus de investering haalt de rendementseis.'
+
+def goed():
+    f = {}
+    for c in C[1:]: f[c + '32'] = '=$E$13'
+    f['G33'] = '=$E$14'
+    for c in 'HIJ': f[c + '33'] = '=$E$15'
+    f['J34'] = '=$E$7*$E$17'
+    f['E38'] = '=$E$7*$E$8'; f['E39'] = '=$E$9'; f['E40'] = '=$E$10*$E$11'
+    for c in C[1:]: f[c + '41'] = '=$E$7*$E$16'
+    for c in C:
+        f[c + '45'] = f'=SUM({c}32:{c}36)-SUM({c}38:{c}43)'
+        f[c + '46'] = f'={c}45' if c != 'J' else '=J45-J34'
+    f['E47'] = '=E46'
+    for i, c in enumerate(C[1:], 1): f[c + '47'] = f'={C[i-1]}47+{c}46'
+    cum, nxt = C[k] + '47', C[k + 1] + '46'
+    n = 'COUNTIF(F47:J47,"<0")'
+    f['E51'] = f'=ROUND({n}+(-INDEX(E47:J47,{n}+1))/INDEX(F46:J46,{n}+1),2)'
+    f['E52'] = '=NPV(E21,F45:J45)'
+    f['E53'] = '=E52+E45'
+    f['B56'] = CONCL
+    return f
+
+cum, nxt, nxtcum = C[k] + '47', C[k + 1] + '46', C[k + 1] + '47'
+V = {
+  'goed': {},
+  'K1_sunk': {'B42': 'onderzoek', 'E42': '=$E$12'},
+  'K2_afschr': {'B42': 'afschrijving', **{c + '42': '=$E$18' for c in C[1:]}},
+  'K3_rente': {'B42': 'rente', **{c + '42': '=$E$19' for c in C[1:]}},
+  'K4_inhuur_jaar1': {'F33': '=$E$14', 'G33': '=$E$15'},
+  'K5_geen_rest': {'J34': None, 'J46': '=J45'},
+  'K6_geen_uren': {'E40': None},
+  'K11_onderhoud_1x': {c + '41': '=$E$16' for c in C[1:]},
+  'T1_rest_in_tvt': {'J46': '=J45'},
+  'T2_hele_jaren': {'E51': f'=ROUNDUP({k}+(-{cum})/{nxt},0)'},
+  'T3_gemiddelde': {'E51': '=ROUND(-E46/AVERAGE(F46:J46),2)'},
+  'T4_cum_deler': {'E51': f'=ROUND({k}+(-{cum})/{nxtcum},2)'},
+  'T5_jaar_te_veel': {'E51': f'=ROUND({k+1}+(-{cum})/{nxt},2)'},
+  'T7_een_decimaal': {'E51': f'=ROUND({k}+(-{cum})/{nxt},1)'},
+  'TF_getypt': {'E51': 'TYPED_TVT'},
+  'N1_jaar0_in_npv': {'E52': None, 'E53': '=NPV(E21,E45:J45)'},
+  'N2_zes': {'E52': '=NPV(E21*100,F45:J45)'},
+  'N3_npv_zonder_rest': {'E52': '=NPV(E21,F46:J46)'},
+  'N4_niet_contant': {'E52': None, 'E53': '=SUM(E45:J45)'},
+  'N5_inv_vergeten': {'E53': '=E52'},
+  'N6_dubbel': {'E52': None, 'E53': '=NPV(E21,E45:J45)+E45'},
+  'F1_getal_in_formule': {c + '41': '=$E$7*' + 'ONDERH' for c in C[1:]},
+  'F4_getypt': {c + '32': 'MID' for c in C[1:]},
+  'F2_relatief': {c + '32': '=E13' for c in C[1:]},
+  'C0_geen_conclusie': {'B56': None},
+  'C1_geen_norm': {'B56': 'De NCW is positief, dus de investering haalt de rendementseis van de zorggroep ruim.'},
+}
+wb0 = openpyxl.load_workbook(src); ws0 = wb0['Businesscase']
+waarde = {'MID': ws0['E13'].value, 'ONDERH': ws0['E16'].value}
+for naam, wijz in V.items():
+    wb = openpyxl.load_workbook(src); ws = wb['Businesscase']
+    f = goed(); f.update(wijz)
+    for a, v in f.items():
+        if v is None: ws[a].value = None; continue
+        if v == 'MID': v = waarde['MID']
+        if isinstance(v, str) and 'ONDERH' in v: v = v.replace('ONDERH', str(waarde['ONDERH']))
+        if v == 'TYPED_TVT': v = round(float(sys.argv[4]), 2)
+        ws[a].value = v
+    wb.save(f'{out}/{naam}.xlsx')
+print(json.dumps(list(V)))

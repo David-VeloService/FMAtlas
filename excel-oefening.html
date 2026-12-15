@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Excel-oefening · FM Atlas</title>
+<meta name="description" content="Oefen het werkcollege in echt Excel: download het sjabloon, maak het model en krijg feedback op je kasstromen, terugverdientijd en NCW."/>
+<link rel="icon" type="image/svg+xml" href="logo.svg"/>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+<meta name="theme-color" content="#efe5d4"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="css/atlas.css"/>
+<link rel="stylesheet" href="css/leer.css"/>
+<link rel="stylesheet" href="css/toets.css"/>
+<link rel="stylesheet" href="css/excel.css"/>
+</head>
+<body>
+<div class="scene" aria-hidden="true"><i></i></div>
+<header class="topbar" id="topbar"></header>
+<main class="toets excel">
+  <h1 id="ex-titel">Excel-oefening</h1>
+
+  <section class="toets-intro glass" aria-label="Zo werkt het">
+    <p>Op het tentamen reken je in echt Excel. Deze oefening volgt de opdracht van het werkcollege, met een eigen casus. Elke keer dat je nieuwe getallen kiest, krijg je een andere uitkomst; antwoorden overnemen heeft dus geen zin.</p>
+    <ol class="excel-stappen">
+      <li>Download het sjabloon. De gegevenstabel is al ingevuld.</li>
+      <li>Maak het model in Excel, in de gele cellen, met formules en celverwijzingen.</li>
+      <li>Sla op als Excel-werkmap (.xlsx) en upload het bestand hieronder. Je krijgt per onderdeel feedback.</li>
+    </ol>
+    <p>Je bestand wordt alleen in je eigen browser gecontroleerd. Het gaat niet naar FM Atlas of naar iemand anders.</p>
+  </section>
+
+  <section class="excel-blok glass" aria-labelledby="ex-casus-kop">
+    <h2 id="ex-casus-kop">De casus</h2>
+    <p class="excel-code" id="ex-code"></p>
+    <div class="excel-casus" id="ex-casus"></div>
+    <div class="toets-actions">
+      <button class="toets-btn toets-primary" id="ex-download" type="button">Download sjabloon (.xlsx)</button>
+      <button class="toets-btn glass" id="ex-nieuw" type="button">Nieuwe getallen</button>
+    </div>
+  </section>
+
+  <section class="excel-blok glass" aria-labelledby="ex-upload-kop">
+    <h2 id="ex-upload-kop">Upload je uitwerking</h2>
+    <p>Kies het .xlsx-bestand dat je in Excel hebt opgeslagen. Werk je in Numbers of Google Spreadsheets, exporteer dan naar Excel (.xlsx).</p>
+    <div class="excel-upload">
+      <label class="sr-only" for="ex-bestand">Excel-bestand</label>
+      <input id="ex-bestand" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+    </div>
+    <div class="excel-melding" id="ex-melding" role="status" aria-live="polite" hidden></div>
+  </section>
+
+  <section class="excel-blok glass" id="ex-resultaat" aria-labelledby="ex-res-kop" hidden>
+    <h2 id="ex-res-kop" tabindex="-1">Feedback</h2>
+    <p class="excel-score" id="ex-score"></p>
+    <ul class="excel-lijst" id="ex-lijst"></ul>
+    <details class="excel-uitwerking" id="ex-uitwerking">
+      <summary>Bekijk de uitwerking</summary>
+      <div id="ex-uitwerking-inhoud"></div>
+    </details>
+  </section>
+
+  <div class="toets-actions">
+    <a class="toets-btn glass" id="ex-terug" href="index.html">Terug naar vak</a>
+  </div>
+</main>
+<script src="js/atlas-data.js"></script>
+<script src="js/atlas.js"></script>
+<script src="js/vendor/xlsx.mini.min.js"></script>
+<script src="js/excel/xlsx-schrijver.js"></script>
+<script src="js/excel/controle.js"></script>
+<script src="js/excel/wpmbec01-wk4.js"></script>
+<script src="js/excel/oefening.js"></script>
+</body>
+</html>
