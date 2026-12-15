@@ -445,9 +445,7 @@
 
   function uitwerking(p) {
     const m = model(p);
-    return {
-      ks: m.ks, ksTvt: m.ksTvt, cum: m.cum, tvt: m.tvt, cw: m.cw, ncw: m.ncw, inv: m.inv,
-      posten: [
+    const posten = [
         ['Besparing schoonmaakmiddelen en water', [0, p.mid, p.mid, p.mid, p.mid, p.mid]],
         ['Besparing inhuur', [0, 0, p.b2, p.b3, p.b3, p.b3]],
         ['Restwaarde (aantal × restwaarde per robot)', [0, 0, 0, 0, 0, p.n * p.rest]],
@@ -455,7 +453,13 @@
         ['Installatie en training', [-p.inst, 0, 0, 0, 0, 0]],
         ['Uren facilitair manager (uren × tarief)', [-p.uren * TARIEF, 0, 0, 0, 0, 0]],
         ['Onderhoud (aantal × bedrag per robot)', [0, ...Array(LOOPTIJD).fill(-p.n * p.onderh)]],
-      ],
+    ];
+    return {
+      rijen: [...posten.map(([label, waarden]) => ({ label, waarden })),
+        { label: 'Kasstroom per jaar', waarden: m.ks, som: true },
+        { label: 'Kasstroom voor de TVT (zonder restwaarde)', waarden: m.ksTvt },
+        { label: 'Cumulatieve kasstroom', waarden: m.cum }],
+      regels: [`Terugverdientijd: ${C.dec(m.tvt)} jaar`, `Contante waarde jaar 1 t/m 5: ${C.eur(m.cw)}`, `NCW: ${C.eur(m.ncw)}`],
       niet: [`Haalbaarheidsonderzoek ${C.eur(p.sunk)}: al betaald (sunk cost)`, `Afschrijving ${C.eur(p.afschr)} per jaar: geen kasstroom`, `Rente ${C.eur(p.rente)} per jaar: secundaire geldstroom`],
     };
   }
@@ -465,6 +469,7 @@
     id: ID, titel: 'Terugverdientijd en NCW', week: 4, vak: 'facilitaire-economie-veranderingen',
     bestandsnaam: p => `FM Atlas week 4 schoonmaakrobots ${p.seed}.xlsx`,
     nieuweCode, genereer, model, casusTekst, opdracht: OPDRACHT, sjabloon, controleer, uitwerking,
-    _intern: { tvt, ncw, tvtPatronen, ncwPatronen, LABEL, GEGEVENS },
+    stappen: ['Download het sjabloon. De gegevenstabel is al ingevuld.', 'Maak het model in Excel, in de gele cellen, met formules en celverwijzingen.', 'Sla op als Excel-werkmap (.xlsx) en upload het bestand hieronder. Je krijgt per onderdeel feedback.'],
+    _intern: { tvt, ncw, cumul, tvtPatronen, ncwPatronen, LABEL, VOL, GEGEVENS, gegevensWaarde, rng, NORM, LOOPTIJD, TARIEF },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

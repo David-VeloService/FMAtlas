@@ -40,7 +40,9 @@ window.ATLAS_VAKKEN = [
     oefenen: [
       ['Flashcards', 'facilitaire-economie-veranderingen-flashcards.html', 'cards'],
       ['Begrippentoets', 'begrippentoets.html?vak=facilitaire-economie-veranderingen', 'check'],
+      ['Excel-oefening · week 3 het financiële model', 'excel-oefening.html?o=wpmbec01-wk3', 'quiz'],
       ['Excel-oefening · week 4 terugverdientijd en NCW', 'excel-oefening.html?o=wpmbec01-wk4', 'quiz'],
+      ['Excel-oefening · week 5 sensitiviteitsanalyse', 'excel-oefening.html?o=wpmbec01-wk5', 'quiz'],
     ],
     toetsen: [
       ['Oefentoets · de businesscase in zes stappen', 'facilitaire-economie-veranderingen-oefentoets.html', 'quiz'],

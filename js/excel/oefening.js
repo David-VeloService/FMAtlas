@@ -16,6 +16,7 @@
   $('ex-titel').textContent = titel;
   document.title = `${titel} · ${vak ? vak.title + ' · ' : ''}FM Atlas`;
   $('ex-terug').href = terug;
+  if (O.stappen) $('ex-stappen').innerHTML = O.stappen.map(t => '<li>' + esc(t) + '</li>').join('');
 
   const sleutel = 'fa-excel-' + id;
   const leesCode = () => { try { return +localStorage.getItem(sleutel) || null; } catch (_) { return null; } };
@@ -57,29 +58,27 @@
 
   function uitwerkingHtml() {
     const u = O.uitwerking(p);
-    const kop = '<tr><th>Periode</th>' + [0, 1, 2, 3, 4, 5].map(t => `<th>${t}</th>`).join('') + '</tr>';
-    const rij = (label, arr, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${esc(label)}</td>` + arr.map(v => `<td>${v ? esc(C.eur(v)) : ''}</td>`).join('') + '</tr>';
-    return `<div class="excel-tabel-wrap"><table class="excel-tabel">${kop}
-      ${u.posten.map(([l, a]) => rij(l, a)).join('')}
-      ${rij('Kasstroom per jaar', u.ks, 'som')}
-      ${rij('Kasstroom voor de TVT (zonder restwaarde)', u.ksTvt)}
-      ${rij('Cumulatieve kasstroom', u.cum)}
-    </table></div>
-    <p style="margin-top:16px">Terugverdientijd: <strong>${esc(C.dec(u.tvt))} jaar</strong> · contante waarde jaar 1 t/m 5: <strong>${esc(C.eur(u.cw))}</strong> · NCW: <strong>${esc(C.eur(u.ncw))}</strong></p>
-    <p style="margin-top:12px">Niet meegenomen:</p>
-    <ul class="excel-niet">${u.niet.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    const cel = v => (typeof v === 'number' ? (v ? esc(C.eur(v)) : '') : esc(v ?? ''));
+    const tabel = u.rijen && u.rijen.length ? `<div class="excel-tabel-wrap"><table class="excel-tabel">
+      <tr><th>${esc(u.kop || 'Periode')}</th>${(u.kolommen || [0, 1, 2, 3, 4, 5]).map(t => `<th>${esc(t)}</th>`).join('')}</tr>
+      ${u.rijen.map(r => `<tr${r.som ? ' class="som"' : ''}><td>${esc(r.label)}</td>${r.waarden.map(v => `<td>${cel(v)}</td>`).join('')}</tr>`).join('')}
+    </table></div>` : '';
+    const regels = (u.regels || []).length ? `<ul class="excel-niet">${u.regels.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+    const niet = (u.niet || []).length ? `<p style="margin-top:12px">Niet meegenomen:</p><ul class="excel-niet">${u.niet.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+    return tabel + regels + niet;
   }
 
   $('ex-bestand').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     melding('Bezig met nakijken…'); $('ex-resultaat').hidden = true;
-    let wb;
+    let wb, bytes;
     try {
-      wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellFormula: true });
+      bytes = new Uint8Array(await f.arrayBuffer());
+      wb = XLSX.read(bytes, { type: 'array', cellFormula: true });
     } catch (_) { melding('Dit bestand kan ik niet lezen. Sla het in Excel op als Excel-werkmap (.xlsx) en probeer het opnieuw.'); return; }
     let res;
-    try { res = O.controleer(wb, XLSX); } catch (err) { console.error(err); melding('Er ging iets mis bij het nakijken van dit bestand. Controleer of je het sjabloon van deze pagina gebruikt.'); return; }
+    try { res = O.controleer(wb, XLSX, bytes); } catch (err) { console.error(err); melding('Er ging iets mis bij het nakijken van dit bestand. Controleer of je het sjabloon van deze pagina gebruikt.'); return; }
     if (res.seed && res.seed !== +leesCode()) toon(res.seed);
     if (res.fatal) { melding(res.fatal); return; }
     melding(res.seed ? `Nagekeken: ${f.name} (pogingcode ${res.seed}).` : '');

@@ -9,7 +9,8 @@
   // ── Stijlen: index = s-attribuut in de cel ──
   // 0 standaard, 1 vet, 2 titel, 3 kop (gekleurd, vet), 4 invulcel, 5 euro, 6 procent,
   // 7 euro-invulcel, 8 twee decimalen invulcel, 9 cursief met terugloop, 10 invulcel met terugloop,
-  // 11 periode-kop (vet, gecentreerd, gekleurd)
+  // 11 periode-kop (vet, gecentreerd, gekleurd), 12 procent met 2 decimalen invulcel
+  // Een cel met { f: 'SUM(E1:E3)' } krijgt een formule zonder opgeslagen uitkomst; Excel rekent bij openen.
   const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;€&quot;\\ #,##0;[Red]&quot;€&quot;\\ \\-#,##0"/></numFmts>
@@ -30,7 +31,7 @@
 <border><left style="thin"><color rgb="FFBFB39B"/></left><right style="thin"><color rgb="FFBFB39B"/></right><top style="thin"><color rgb="FFBFB39B"/></top><bottom style="thin"><color rgb="FFBFB39B"/></bottom><diagonal/></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="12">
+<cellXfs count="13">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
@@ -43,11 +44,12 @@
 <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
 <xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="10" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-  const STYLE = { normaal: 0, vet: 1, titel: 2, kop: 3, invul: 4, euro: 5, procent: 6, euroInvul: 7, decInvul: 8, cursief: 9, tekstInvul: 10, periode: 11 };
+  const STYLE = { normaal: 0, vet: 1, titel: 2, kop: 3, invul: 4, euro: 5, procent: 6, euroInvul: 7, decInvul: 8, cursief: 9, tekstInvul: 10, periode: 11, pctInvul: 12 };
 
   const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -74,7 +76,8 @@
       x += `<row r="${r}"${h ? ` ht="${h}" customHeight="1"` : ''}>`;
       for (const { addr, cell } of rows.get(r).sort((a, b) => a.col - b.col)) {
         const s = cell.s ? ` s="${cell.s}"` : '';
-        if (cell.v === undefined || cell.v === null || cell.v === '') x += `<c r="${addr}"${s}/>`;
+        if (cell.f) x += `<c r="${addr}"${s}><f>${xmlEsc(cell.f)}</f></c>`;
+        else if (cell.v === undefined || cell.v === null || cell.v === '') x += `<c r="${addr}"${s}/>`;
         else if (typeof cell.v === 'number') x += `<c r="${addr}"${s}><v>${cell.v}</v></c>`;
         else x += `<c r="${addr}"${s} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(cell.v)}</t></is></c>`;
       }

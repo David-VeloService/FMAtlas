@@ -94,5 +94,58 @@
     : (x < 0 ? '−€ ' : '€ ') + Math.abs(Math.round(x)).toLocaleString('nl-NL');
   const dec = (x, n = 2) => (x === null || !Number.isFinite(x)) ? '–' : x.toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n });
 
-  root.FAControle = { colNum, colLetter, addr, cell, num, text, findRow, refs, literals, deps, calls, near, eur, dec, norm };
+  // ── Gedeeld door de oefeningen ──
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const nieuweCode = () => 100000 + Math.floor(Math.random() * 900000);
+
+  // Welke combinatie van bekende fouten (1 tot 3) verklaart dit verschil? Eenvoudigste eerst.
+  function verklaar(diff, kandidaten, tol = 1) {
+    let hit = null;
+    const zoek = (start, som, gekozen, max) => {
+      if (hit) return;
+      if (gekozen.length === max) { if (Math.abs(som - diff) <= tol) hit = gekozen.slice(); return; }
+      for (let i = start; i < kandidaten.length; i++) { gekozen.push(kandidaten[i][0]); zoek(i + 1, som + kandidaten[i][1], gekozen, max); gekozen.pop(); }
+    };
+    for (let max = 1; max <= 3 && !hit; max++) zoek(0, 0, [], max);
+    return hit;
+  }
+
+  // Getypte getallen en losse getallen in formules in een blok van het rekenmodel.
+  function hygiene(ws, r1, r2, cols, gegevensRijen, gegevensKol = 5) {
+    const getypt = [], literal = []; let relatief = false;
+    for (let r = r1; r <= r2; r++) cols.forEach(c => {
+      const cel = cell(ws, c + r);
+      if (cel.leeg) return;
+      if (!cel.f && typeof cel.v === 'number' && cel.v !== 0) getypt.push(c + r);
+      if (cel.f) {
+        if (literals(cel.f).some(x => x > 12 || (x % 1 !== 0 && x !== 0.5))) literal.push(c + r);
+        if (refs(cel.f).some(rf => !rf.sheet && rf.c1 === gegevensKol && gegevensRijen.has(rf.r1) && !rf.absCol)) relatief = true;
+      }
+    });
+    return { getypt, literal, relatief };
+  }
+
+  // Staat er een grafiek in het bestand? De bestandsnamen in een zip staan onversleuteld.
+  function heeftGrafiek(bytes) {
+    if (!bytes || !bytes.length) return null;
+    const zoek = 'xl/charts/chart'; const n = zoek.length;
+    outer: for (let i = 0; i + n <= bytes.length; i++) {
+      for (let j = 0; j < n; j++) if (bytes[i + j] !== zoek.charCodeAt(j)) continue outer;
+      return true;
+    }
+    return false;
+  }
+
+  function irr(ks) {
+    const f = r => ks.reduce((s, k, t) => s + k / Math.pow(1 + r, t), 0);
+    let lo = -0.9, hi = 1.5;
+    if (f(lo) * f(hi) > 0) return null;
+    for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (f(lo) * f(mid) <= 0) hi = mid; else lo = mid; }
+    return (lo + hi) / 2;
+  }
+
+  root.FAControle = { colNum, colLetter, addr, cell, num, text, findRow, refs, literals, deps, calls, near, eur, dec, norm, rng, nieuweCode, verklaar, hygiene, heeftGrafiek, irr };
 })(typeof window !== 'undefined' ? window : globalThis);
