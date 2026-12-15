@@ -114,7 +114,7 @@
     KOK: ['Je kasstromen kloppen', '', ''],
     TT: ['De totale kasstroom klopt niet', 'Tel de kasstromen van jaar 0 tot en met 5 op, bijvoorbeeld met SOM.', ''],
     TOK: ['De totale kasstroom klopt', '', ''],
-    F1: ['Er staan getallen in je formules', 'Zet elk getal in de gegevenstabel en verwijs ernaar.', 'In het rekenmodel gebruik je alleen celverwijzingen en formules, geen nieuwe gegevens (dia 25). Een getal in een formule beweegt niet mee als je een gegeven verandert. Alleen een jaartal of periodenummer mag als getal.'],
+    F1: ['Er staan getallen in je formules', 'Zet elk getal in de gegevenstabel en verwijs ernaar.', 'In het rekenmodel gebruik je alleen celverwijzingen en formules, geen nieuwe gegevens (dia 25). Een getal in een formule beweegt niet mee als je een gegeven verandert. Alleen een jaartal of een periodenummer mag als getal.'],
     F2: ['Tip: zet $ in de verwijzing naar de gegevenstabel', 'Met $E$7 blijft de verwijzing staan als je de formule naar rechts doortrekt.', 'Een absolute celverwijzing ($) blijft vast staan als je een formule kopieert of doortrekt (dia 28). Met F4 zet Excel de $-tekens erin.'],
     F4: ['Er staan ingetypte getallen in het rekenmodel', 'Gebruik in elke gele cel een formule met een celverwijzing.', 'In het rekenmodel staan alleen formules en celverwijzingen (dia 20 en 25).'],
     W2: ['Er staan foutmeldingen in je bestand', 'Een cel geeft #WAARDE!, #VERW! of iets vergelijkbaars.', ''],

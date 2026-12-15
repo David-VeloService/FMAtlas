@@ -121,7 +121,8 @@
       if (cel.leeg) return;
       if (!cel.f && typeof cel.v === 'number' && cel.v !== 0) getypt.push(c + r);
       if (cel.f) {
-        if (literals(cel.f).some(x => x > 12 || (x % 1 !== 0 && x !== 0.5))) literal.push(c + r);
+        // Jaartallen (2000-2100) mogen, net als periodenummers en 0,5
+        if (literals(cel.f).some(x => (x > 12 && !(x >= 2000 && x <= 2100 && x % 1 === 0)) || (x % 1 !== 0 && x !== 0.5))) literal.push(c + r);
         if (refs(cel.f).some(rf => !rf.sheet && rf.c1 === gegevensKol && gegevensRijen.has(rf.r1) && !rf.absCol)) relatief = true;
       }
     });

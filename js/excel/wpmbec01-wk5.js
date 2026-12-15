@@ -174,11 +174,12 @@
       }
       // TVT; bij geen terugverdienen binnen de looptijd is een foutmelding of tekst als "niet" ook goed
       const tekst = typeof tc.v === 'string' ? C.norm(tc.v) : '';
-      const tvtOk = goed.tvt === null ? (tc.fout || /niet|langer|>|meer dan/.test(tekst) || (tv !== null && tv > 5)) : C.near(tv, goed.tvt, 0.0101);
+      // Niet terugverdiend binnen de looptijd: elke tekst ("niet binnen looptijd", "nooit", "n.v.t.", "5+"), een foutmelding of een getal boven 5 is goed
+      const tvtOk = goed.tvt === null ? (tc.fout || (tv === null && tekst.length > 0) || (tv !== null && tv > 5)) : C.near(tv, goed.tvt, 0.0101);
       const metAB = fouten.some(f => f[0] !== 'NX'); // bekende oorzaak: de TVT wijkt dan vanzelf ook af
       if (!tvtOk && !metAB) {
         if (ncwOk && C.near(tv, a.basis.tvt, 0.0101)) fouten.push(['TN', '']);
-        else fouten.push(['TX', `Jouw TVT: ${tv === null ? (tekst || 'leeg') : C.dec(tv)}.`, goed.tvt === null ? 'Met deze wijziging is de investering binnen vijf jaar niet terugverdiend: je formule geeft dan een foutmelding. Schrijf dat erbij.' : `Goed is ${C.dec(goed.tvt)} jaar.`]);
+        else fouten.push(['TX', `Jouw TVT: ${tv === null ? (tekst || 'leeg') : C.dec(tv)}.`, goed.tvt === null ? 'Met deze wijziging is de investering binnen vijf jaar niet terugverdiend. De formule in het sjabloon toont dan "niet binnen looptijd"; verwijs naar die cel in je kopie of schrijf het zelf in de cel.' : `Goed is ${C.dec(goed.tvt)} jaar.`]);
       }
       if (vv === null) { if (ncwOk) say('VL', 'let op', { detail: LABEL[sleutel] + '.' }); }
       else if (!C.near(Math.abs(vv), Math.abs(goed.ncw - a.basis.ncw), tolN) && !(nv !== null && C.near(Math.abs(vv), Math.abs(nv - a.basis.ncw), tolN)) && !(nv !== null && ncwB !== null && C.near(Math.abs(vv), Math.abs(nv - ncwB), tolN))) fouten.push(['VX', `Jouw verandering: ${C.eur(vv)}.`, `Goed is ${C.eur(goed.ncw - a.basis.ncw)}.`]);
@@ -220,7 +221,9 @@
     if (g === true) say('GOK', 'goed'); else if (g === false) say('G0', 'fout');
     if (rij.toelichting) {
       let tekst = '';
-      for (let r = rij.toelichting + 1; r <= rij.toelichting + 8; r++) for (const c of ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']) { const cel = C.cell(ws, c + r); if (typeof cel.v === 'string' && !cel.v.startsWith('Maak een staafgrafiek')) tekst += ' ' + cel.v; }
+      // Ook naast of onder de grafiek: rijen tot 40 onder de kop, kolommen B tot en met Z
+      const kolommen = Array.from({ length: 25 }, (_, i) => C.colLetter(i + 2));
+      for (let r = rij.toelichting + 1; r <= rij.toelichting + 40; r++) for (const c of kolommen) { const cel = C.cell(ws, c + r); if (typeof cel.v === 'string' && !cel.v.startsWith('Maak een staafgrafiek')) tekst += ' ' + cel.v; }
       const t = C.norm(tekst);
       if (t.length < 40) say('TL0', 'fout');
       else {

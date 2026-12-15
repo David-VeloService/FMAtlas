@@ -41,6 +41,7 @@ V = {
                           **{Y[i] + '33': f'={Y[i-1]}33+$E$10' for i in range(1, 5)},
                           **{c + '30': f'=$E$11*{c}33' for c in Y}, **{c + '41': f'={c}30+{c}31-SUM({c}35:{c}39)' for c in C}},
   'OK_een_formule': {**{c + '41': f'=$E$11*($E$9+$E$10*({c}$28-1))-$E$12-$E$13' for c in Y}, 'J41': '=$E$11*($E$9+$E$10*(J$28-1))-$E$12-$E$13+$E$14', 'E41': '=-($E$7+$E$8)'},
+  'OK_jaartal_hulprij': {'B32': 'Kalenderjaar (hulp)', **{c + '32': f'=2027+{c}$28' for c in C}, **{c + '41': f'={c}30+{c}31-SUM({c}35:{c}39)' for c in C}},
   'OK_andere_volgorde': {'E7': p['inr'], 'E8': p['pav']},
   'OK_zonder_vkv': {'B16': None, 'E16': None, 'B15': None, 'E15': None},
 }

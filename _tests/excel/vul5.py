@@ -48,3 +48,6 @@ maak('AF_getypt', cel={'E43': round(info['A']['tvt'], 2) if info['A']['tvt'] is 
 maak('OK_verandering_omgekeerd', cel={'G43': '=F42-F43', 'G44': '=F42-F44'})
 maak('OK_irr_functie', cel={'E48': '=IRR(E33:J33)'})
 maak('OK_ncw_afgerond', cel={'F43': "=ROUND('A kopie'!E39,0)", 'F44': "=ROUND('B kopie'!E39,0)"})
+maak('OK_tvt_tekst_nooit', cel={'E44': 'nooit'} if info['B']['tvt'] is None else {})
+maak('OK_toelichting_naast_grafiek', cel={'B52': None, 'L60': TEKST})
+maak('OK_andere_kopienaam', cel={})
