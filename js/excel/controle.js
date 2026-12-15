@@ -28,6 +28,52 @@
     return null;
   }
 
+  // De rij met de periodenummers 0, 1, 2, ... in de kolommen `cols`. Zo vind je de rij Periode ook als
+  // de student het label heeft veranderd of rijen heeft ingevoegd.
+  function periodeRij(ws, cols, max = 200) {
+    for (let r = 1; r <= max; r++) if (cols.every((c, i) => { const x = ws[c + r]; return x && x.v === i; })) return r;
+    return null;
+  }
+
+  // Zoek de rijen van het rekenmodel. Per rij een spec: { label, kort, woorden, niet, van, tot, standaard }.
+  // Eerst in rondes over alle rijen tegelijk: precies het label uit het sjabloon, dan een cel die ermee
+  // begint, dan een omschrijving met dezelfde kernwoorden ("Netto kasstroom" in plaats van "Kasstroom per
+  // jaar"), en als laatste de plek waar de rij in het sjabloon stond. Een rij wordt maar één keer gebruikt.
+  function zoekRijen(ws, specs, col = 'B') {
+    const uit = {}, bezet = new Set();
+    const lees = r => { const c = ws[col + r]; return c && typeof c.v === 'string' ? norm(c.v) : null; };
+    const ronde = test => {
+      for (const [k, s] of Object.entries(specs)) {
+        if (uit[k]) continue;
+        for (let r = s.van || 1; r <= (s.tot || 200); r++) {
+          if (bezet.has(r)) continue;
+          const t = lees(r);
+          if (t && test(s, t)) { uit[k] = r; bezet.add(r); break; }
+        }
+      }
+    };
+    ronde((s, t) => t === norm(s.label));
+    ronde((s, t) => t.startsWith(norm(s.kort || s.label)));
+    ronde((s, t) => !!s.woorden && s.woorden.test(t) && !(s.niet && s.niet.test(t)));
+    for (const [k, s] of Object.entries(specs)) if (!uit[k] && s.standaard && !bezet.has(s.standaard)) { uit[k] = s.standaard; bezet.add(s.standaard); }
+    return uit;
+  }
+
+  // Vind per gegeven de rij in een ingevulde gegevenstabel: op label met de goede waarde, anders op de
+  // waarde zelf (de student heeft de omschrijving veranderd of de volgorde omgegooid), anders de plek uit
+  // het sjabloon. Alleen een waarde die nergens in de tabel staat, telt als veranderd.
+  // lijst: [{ k, label, want, standaard }]
+  function gegevensRijen(ws, lijst, van, tot, col = 'E') {
+    const rij = {}, veranderd = [], bezet = new Set();
+    const past = (r, w) => { const v = num(cell(ws, col + r)); return v !== null && Math.abs(v - w) <= 1e-6; };
+    const neem = (g, r) => { rij[g.k] = r; bezet.add(r); };
+    lijst.forEach(g => { const r = findRow(ws, g.label); if (r && r >= van && r <= tot && past(r, g.want)) neem(g, r); });
+    lijst.forEach(g => { if (!rij[g.k] && !bezet.has(g.standaard) && past(g.standaard, g.want)) neem(g, g.standaard); });
+    lijst.forEach(g => { if (rij[g.k]) return; for (let r = van; r <= tot; r++) if (!bezet.has(r) && past(r, g.want)) { neem(g, r); return; } });
+    lijst.forEach(g => { if (!rij[g.k]) { veranderd.push(g.label); rij[g.k] = findRow(ws, g.label) || g.standaard; } });
+    return { rij, veranderd };
+  }
+
   // Haal strings weg zodat er niets binnen aanhalingstekens als verwijzing wordt gelezen.
   const stripStrings = f => String(f || '').replace(/"(?:[^"]|"")*"/g, '""');
   const REF = /(?:(?:'[^']+'|[A-Za-z0-9_]+)!)?(\$?)([A-Z]{1,3})(\$?)(\d+)(?::(\$?)([A-Z]{1,3})(\$?)(\d+))?(?![A-Za-z0-9_(])/g;
@@ -148,5 +194,5 @@
     return (lo + hi) / 2;
   }
 
-  root.FAControle = { colNum, colLetter, addr, cell, num, text, findRow, refs, literals, deps, calls, near, eur, dec, norm, rng, nieuweCode, verklaar, hygiene, heeftGrafiek, irr };
+  root.FAControle = { colNum, colLetter, addr, cell, num, text, findRow, periodeRij, zoekRijen, gegevensRijen, refs, literals, deps, calls, near, eur, dec, norm, rng, nieuweCode, verklaar, hygiene, heeftGrafiek, irr };
 })(typeof window !== 'undefined' ? window : globalThis);

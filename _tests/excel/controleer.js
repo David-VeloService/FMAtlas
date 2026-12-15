@@ -18,7 +18,7 @@ ALLE['wpmbec01-wk4'] = {
 ALLE['wpmbec01-wk3'] = {
   goed: ['GOK', 'KOK', 'TOK'], G1_negatief: ['G1', 'KOK'], G2_gerekend: ['G2', 'KOK'], G3_sunk_in_tabel: ['G3', 'KOK'],
   G4_salaris_in_tabel: ['G4', 'KOK'], G6_afschr_in_tabel: ['G6', 'KOK'], K1_sunk: ['G3', 'K1'], KB_salaris: ['G4', 'KB'], K2_afschr: ['G6', 'K2'],
-  KI_geen_inrichting: ['KI'], KS_geen_schoonmaak: ['KS'], KG_geen_groei: ['KG'], KG2_groei_te_vroeg: ['KG2'], K5_geen_rest: ['K5'],
+  KI_geen_inrichting: ['KI'], KS_geen_schoonmaak: ['KS', 'TD'], KG_geen_groei: ['KG'], KG2_groei_te_vroeg: ['KG2'], K5_geen_rest: ['K5'],
   F4_getypt: ['F4', 'KOK'], F1_getal_in_formule: ['F1', 'KOK'], F2_relatief: ['F2', 'KOK'], TT_totaal_fout: ['TT'], G5_groei_niet_in_tabel: ['G5', 'F1', 'KOK'],
 };
 ALLE['wpmbec01-wk5'] = {
@@ -39,7 +39,9 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.xlsx')).sort()) {
   const want = VERWACHT[naam] || [];
   const mist = want.filter(c => !codes.includes(c));
   const fout = res.bevindingen.filter(b => b.status === 'fout').map(b => b.code);
-  const extra = naam === 'goed' || naam.startsWith('OK_') ? fout : fout.filter(c => !want.includes(c));
+  // Een correcte uitwerking mag ook geen "let op" krijgen (bijvoorbeeld "je hebt de gegevenstabel veranderd")
+  const letOp = res.bevindingen.filter(b => b.status === 'let op').map(b => b.code);
+  const extra = naam === 'goed' || naam.startsWith('OK_') ? [...fout, ...letOp] : fout.filter(c => !want.includes(c));
   const ok = !mist.length && !extra.length;
   if (!ok) fouten++;
   console.log(ok ? '✓' : '✗', naam.padEnd(22), codes.join(' '), mist.length ? ' MIST ' + mist : '', extra.length ? ' EXTRA ' + extra : '');

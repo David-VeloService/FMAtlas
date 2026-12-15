@@ -72,6 +72,12 @@ V = {
   'OK_aanname_kasstroom': {'B25': 'Kasstroom per jaar: alle bedragen zijn eindejaars geldstromen.'},
   'OK_aanname_tvt': {'B25': 'Terugverdientijd in jaren: gelijke verdeling over het jaar.'},
   'OK_eigen_vkv': {'E52': '=NPV(1*$E$21,F45:J45)'},
+  # Andere woorden en een andere volgorde (gesprek 15-12-2026): geen enkele fout verwacht
+  'OK_labels_anders': {'B45': 'Netto kasstroom', 'B46': 'Kasstroom zonder restwaarde (TVT)', 'B47': 'Cumulatief', 'B48': 'Contante waarde per jaar',
+                       'B51': 'TVT', 'B52': 'Contante waarde jaar 1-5', 'B53': 'NCW'},
+  'OK_labels_weg': {a: None for a in ['B45', 'B46', 'B47', 'B48', 'B51', 'B52', 'B53']},
+  'OK_gegevens_volgorde': {'B7': 'Robots (stuks)'},
+  'OK_concl_andere_woorden': {'B56': 'De TVT ligt binnen de gewenste vier jaar. De netto huidige waarde is € 12.000, de investering is dus rendabel.'},
   'C1_geen_norm': {'B56': 'De NCW is positief, dus de investering haalt de rendementseis van de zorggroep ruim.'},
 }
 wb0 = openpyxl.load_workbook(src); ws0 = wb0['Businesscase']
@@ -85,5 +91,13 @@ for naam, wijz in V.items():
         if isinstance(v, str) and 'ONDERH' in v: v = v.replace('ONDERH', str(waarde['ONDERH']))
         if v == 'TYPED_TVT': v = round(float(sys.argv[4]), 2)
         ws[a].value = v
+    if naam == 'OK_gegevens_volgorde':
+        # Rij 13 (schoonmaakmiddelen) en rij 16 (onderhoud) omgewisseld, formules mee
+        for c in 'BEF': ws[c + '13'].value, ws[c + '16'].value = ws[c + '16'].value, ws[c + '13'].value
+        ws['B13'].value = 'Onderhoud per robot'; ws['B16'].value = 'Besparing middelen en water'
+        for row in ws.iter_rows(min_row=30):
+            for cel in row:
+                if isinstance(cel.value, str) and cel.value.startswith('='):
+                    cel.value = cel.value.replace('$E$13', '#X#').replace('$E$16', '$E$13').replace('#X#', '$E$16')
     wb.save(f'{out}/{naam}.xlsx')
 print(json.dumps(list(V)))

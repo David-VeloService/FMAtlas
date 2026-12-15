@@ -119,6 +119,9 @@
     gegevens: 'GEGEVENSTABEL',
   };
 
+  // Plek van de rijen in het sjabloon: de laatste terugval als de student een label heeft weggehaald
+  const POS = { gegevens: 6, periode: 30, kasstroom: 45, kasTvt: 46, cum: 47, cwJaar: 48, uitkomsten: 50, tvt: 51, cw: 52, ncw: 53, conclusie: 55 };
+
   // Labels precies zoals het sjabloon ze schrijft (met toevoeging)
   const VOL = { cwJaar: LABEL.cwJaar + ' (niet nodig als je NHW gebruikt)', tvt: LABEL.tvt + ' (2 decimalen)' };
 
@@ -271,19 +274,30 @@
       B.push({ code, status, titel, hint, uitleg: extra.uitleg ?? uitleg, detail: extra.detail || '' });
     };
 
-    const rij = {};
-    for (const k of ['periode', 'kasstroom', 'kasTvt', 'cum', 'cwJaar', 'tvt', 'cw', 'ncw', 'conclusie', 'gegevens']) rij[k] = C.findRow(ws, VOL[k] || LABEL[k], 'B', 200, LABEL[k]);
-    const kwijt = ['periode', 'kasstroom', 'tvt', 'ncw'].filter(k => !rij[k]);
-    if (kwijt.length) return { fatal: 'Ik kan de rijen ' + kwijt.map(k => '"' + LABEL[k] + '"').join(', ') + ' niet vinden. Laat de labels in kolom B van het sjabloon staan.', seed };
-
-    // Gegevenstabel: plek van elke sleutel en controle op wijzigingen
-    const gRij = {};
-    let veranderd = [];
-    if (rij.gegevens) GEGEVENS.forEach(([k, label], i) => {
-      const r = C.findRow(ws, label) || rij.gegevens + 1 + i; gRij[k] = r;
-      const v = C.num(C.cell(ws, 'E' + r)); const want = gegevensWaarde(p, k);
-      if (v === null || Math.abs(v - want) > 1e-6) veranderd.push(label);
+    // Rijen terugvinden, ook als de student een label anders heeft geschreven of rijen heeft ingevoegd
+    const rPer = C.periodeRij(ws, COLS) || C.findRow(ws, LABEL.periode) || POS.periode;
+    const d = rPer - POS.periode;
+    const kop = C.zoekRijen(ws, {
+      gegevens: { label: LABEL.gegevens, woorden: /^gegevens/, tot: rPer - 1, standaard: POS.gegevens },
+      uitkomsten: { label: 'UITKOMSTEN', woorden: /^uitkomst|^resultat/, van: rPer + 1, standaard: POS.uitkomsten + d },
+      conclusie: { label: LABEL.conclusie, woorden: /conclusie|advies/, van: rPer + 1, standaard: POS.conclusie + d },
     });
+    const rUit = kop.uitkomsten, rCon = kop.conclusie > rUit ? kop.conclusie : POS.conclusie + d;
+    const rij = { periode: rPer, gegevens: kop.gegevens, conclusie: rCon, ...C.zoekRijen(ws, {
+      cum: { label: LABEL.cum, woorden: /cumul|opgeteld|optelling/, niet: /contant/, van: rPer + 1, tot: rUit - 1, standaard: POS.cum + d },
+      kasTvt: { label: LABEL.kasTvt, woorden: /^(?=.*(kas|stroom|cash))(?=.*(tvt|btp|terugverdien|zonder rest)).*/, niet: /cumul|contant/, van: rPer + 1, tot: rUit - 1, standaard: POS.kasTvt + d },
+      cwJaar: { label: VOL.cwJaar, kort: LABEL.cwJaar, woorden: /contant|factor/, niet: /netto|ncw|1 t|totaal|som/, van: rPer + 1, tot: rUit - 1, standaard: POS.cwJaar + d },
+      kasstroom: { label: LABEL.kasstroom, woorden: /kasstroom|kas stroom|cash ?flow|geldstroom/, niet: /tvt|btp|terugverdien|zonder rest|cumul|contant|totaal/, van: rPer + 1, tot: rUit - 1, standaard: POS.kasstroom + d },
+      tvt: { label: VOL.tvt, kort: LABEL.tvt, woorden: /terugverdien|tvt|btp|payback/, niet: /kasstroom|cumul/, van: rUit + 1, tot: rCon - 1, standaard: POS.tvt + d },
+      ncw: { label: LABEL.ncw, woorden: /netto contante|ncw|nhw|npv|netto huidige/, van: rUit + 1, tot: rCon - 1, standaard: POS.ncw + d },
+      cw: { label: LABEL.cw, woorden: /contant/, niet: /netto|ncw|nhw/, van: rUit + 1, tot: rCon - 1, standaard: POS.cw + d },
+    }) };
+
+    // Gegevenstabel: plek van elke sleutel, op label of op waarde, en controle op wijzigingen
+    const rAan = C.findRow(ws, 'AANNAMES');
+    const eindG = Math.max(rAan && rAan > rij.gegevens ? rAan - 1 : 0, rij.gegevens + GEGEVENS.length);
+    const gt = C.gegevensRijen(ws, GEGEVENS.map(([k, label], i) => ({ k, label, want: gegevensWaarde(p, k), standaard: rij.gegevens + 1 + i })), rij.gegevens + 1, eindG);
+    const gRij = gt.rij, veranderd = gt.veranderd;
     if (veranderd.length) say('W1', 'let op', { detail: 'Veranderd: ' + veranderd.join(', ') + '.' });
 
     // Formules zonder opgeslagen waarde (bestand niet in Excel opgeslagen)
@@ -368,7 +382,7 @@
       const eenDecimaal = !!tCel.f && ['ROUND', 'ROUNDUP', 'ROUNDDOWN'].some(fn => C.calls(tCel.f, fn).some(args => args[args.length - 1] === '1'));
       if (eenDecimaal) say('T7', 'fout', { detail: `Jouw uitkomst: ${C.dec(tv, 1)} jaar.` });
       else if (C.near(tv, m.tvt, 0.0101)) say('T0', 'goed');
-      else if (!kasOk && tvtEigen !== null && C.near(tv, tvtEigen, 0.0101)) say('TD', 'let op');
+      else if (!kasOk && tvtEigen !== null && C.near(tv, tvtEigen, 0.0101)) say('TD', 'goed', { detail: T.TD[1] });
       else {
         const pats = [...tvtPatronen(m.ksTvt, m.ks), ...(kasOk ? [] : tvtPatronen(eigenTvtRij, ks))];
         const hit = pats.find(x => C.near(tv, x.v, x.code === 'T7' || x.code === 'T2' ? 1e-9 : 0.0051));
@@ -391,7 +405,7 @@
       const npvJaar0 = npv.some(args => args.slice(1).some(a => C.refs(a).some(rf => rf.c1 <= C.colNum('E') && rf.c2 >= C.colNum('E') && rf.r1 >= rij.periode)));
       const vkvGroot = npv.some(args => { const rf = C.refs(args[0])[0]; const v = rf ? C.num(C.cell(ws, C.addr(rf.c1, rf.r1))) : parseFloat(args[0]); return v > 1; });
       if (C.near(nv, m.ncw, tolN(m.ks))) say('N0', 'goed');
-      else if (!kasOk && C.near(nv, ncwEigen, tolN(ks))) say('ND', 'let op');
+      else if (!kasOk && C.near(nv, ncwEigen, tolN(ks))) say('ND', 'goed', { detail: T.ND[1] });
       else {
         const pats = [...ncwPatronen(m.ks, m.ksTvt, m.r), ...(kasOk || ncwEigen === null ? [] : ncwPatronen(ks, eigenTvtRij, m.r))];
         let hit = pats.find(x => C.near(nv, x.v, 1.5));
@@ -432,8 +446,9 @@
       const t = C.norm(tekst);
       if (t.length < 40) say('C0', 'fout');
       else {
-        const norm = /\bnorm|\beis\b|\beisen\b|maxima|termijn|(4|vier) jaar|voldoe|overschrijd/.test(t);
-        const ncwB = /(ncw|netto contante|contante waarde)/.test(t) && /(positief|negatief|groter|kleiner|hoger|lager|boven|onder|meer dan|minder dan|[<>]=? ?0|\bnul\b)/.test(t);
+        // Ruim in woorden: een student schrijft "de gewenste vier jaar" of "de NHW is € 12.000, dus rendabel"
+        const norm = /\bnorm|\beis\b|\beisen\b|vereist|gewenst|\bwil(de)? (dat|binnen)|maxim|termijn|grens|streef|(4|vier)(,0+)? jaar|voldoe|overschrijd|(korter|langer|sneller|later|eerder) dan/.test(t);
+        const ncwB = /(ncw|nhw|npv|netto contante|netto huidige|contante waarde|contant)/.test(t) && /(positief|negatief|groter|kleiner|hoger|lager|boven|onder|meer dan|minder dan|[<>]=? ?[-−]?€? ?0|\bnul\b|rendabel|winstgevend|lonend|\bloont|verlies|winst|rendementseis|vermogenskosten|levert .{0,40}op|[-−] ?€|€ ?[-−])/.test(t);
         if (!norm) say('C1', 'fout');
         if (!ncwB) say('C2', 'fout');
         if (norm && ncwB) say('COK', 'goed');

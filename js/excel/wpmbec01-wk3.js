@@ -62,6 +62,8 @@
     kasstroom: 'Kasstroom per jaar', totaal: 'Totale kasstroom over de looptijd',
   };
   const GEGEVENS_RIJEN = 14;
+  // Plek van de rijen in het sjabloon: de terugval als de student een label heeft weggehaald
+  const POS = { gegevens: 6, aannames: 22, periode: 28, kasstroom: 41, totaal: 42 };
 
   function sjabloon(p) {
     const S = root.FAXlsx.STYLE; const cells = {}; const merges = []; const rowHeights = {};
@@ -114,6 +116,7 @@
     KOK: ['Je kasstromen kloppen', '', ''],
     TT: ['De totale kasstroom klopt niet', 'Tel de kasstromen van jaar 0 tot en met 5 op, bijvoorbeeld met SOM.', ''],
     TOK: ['De totale kasstroom klopt', '', ''],
+    TD: ['Je totale kasstroom volgt uit je eigen kasstromen', 'De optelling zelf is goed; de fout zit in de kasstromen erboven.', ''],
     F1: ['Er staan getallen in je formules', 'Zet elk getal in de gegevenstabel en verwijs ernaar.', 'In het rekenmodel gebruik je alleen celverwijzingen en formules, geen nieuwe gegevens (dia 25). Een getal in een formule beweegt niet mee als je een gegeven verandert. Alleen een jaartal of een periodenummer mag als getal.'],
     F2: ['Tip: zet $ in de verwijzing naar de gegevenstabel', 'Met $E$7 blijft de verwijzing staan als je de formule naar rechts doortrekt.', 'Een absolute celverwijzing ($) blijft vast staan als je een formule kopieert of doortrekt (dia 28). Met F4 zet Excel de $-tekens erin.'],
     F4: ['Er staan ingetypte getallen in het rekenmodel', 'Gebruik in elke gele cel een formule met een celverwijzing.', 'In het rekenmodel staan alleen formules en celverwijzingen (dia 20 en 25).'],
@@ -128,9 +131,16 @@
     const B = [];
     const say = (code, status, extra = {}) => { const [titel, hint, uitleg] = T[code]; B.push({ code, status, titel, hint, uitleg: extra.uitleg ?? uitleg, detail: extra.detail || '' }); };
 
-    const rij = {}; for (const k of Object.keys(LABEL)) rij[k] = C.findRow(ws, LABEL[k]);
-    const kwijt = ['gegevens', 'aannames', 'periode', 'kasstroom'].filter(k => !rij[k]);
-    if (kwijt.length) return { fatal: 'Ik kan de rijen ' + kwijt.map(k => '"' + LABEL[k] + '"').join(', ') + ' niet vinden. Laat de labels in kolom B van het sjabloon staan.', seed };
+    // Rijen terugvinden, ook als een label anders is geschreven of rijen zijn ingevoegd
+    const rPer = C.periodeRij(ws, COLS) || C.findRow(ws, LABEL.periode) || POS.periode;
+    const d = rPer - POS.periode;
+    const rij = { periode: rPer, ...C.zoekRijen(ws, {
+      gegevens: { label: LABEL.gegevens, woorden: /^gegevens/, tot: rPer - 1, standaard: POS.gegevens },
+      aannames: { label: LABEL.aannames, woorden: /^aanname/, tot: rPer - 1, standaard: POS.aannames },
+      totaal: { label: LABEL.totaal, woorden: /totaal|totale|\bsom\b/, van: rPer + 1, standaard: POS.totaal + d },
+      kasstroom: { label: LABEL.kasstroom, woorden: /kasstroom|kas stroom|cash ?flow|geldstroom/, niet: /totaal|totale|cumul|contant/, van: rPer + 1, standaard: POS.kasstroom + d },
+    }) };
+    if (rij.aannames <= rij.gegevens) rij.aannames = rij.gegevens + GEGEVENS_RIJEN + 1;
 
     const ksCellen = COLS.map(c => C.cell(ws, c + rij.kasstroom));
     if (ksCellen.some(c => c.f && c.v === null)) return { fatal: 'Je formules hebben nog geen uitkomst in het bestand. Open het in Excel, laat het rekenen en sla het daar op als .xlsx.', seed };
@@ -157,7 +167,10 @@
     if (heeft(p.afschr)) { say('G6', 'fout', { detail: 'In ' + waar(p.afschr).join(', ') + '.' }); gFout = true; }
     const nodig = [['bouw paviljoen', p.pav], ['inrichting', p.inr], ['dagdelen in jaar 1', p.d1], ['extra dagdelen per jaar', p.groei], ['prijs per dagdeel', p.prijs], ['schoonmaak per jaar', p.schoon], ['energie en onderhoud per jaar', p.energie], ['restwaarde', p.rest]];
     const heeftAbs = x => g.some(e => Math.abs(Math.abs(e.v) - x) < 1e-6);
-    const mist = nodig.filter(([, v]) => !heeftAbs(v) && !(opgeteld.length && (v === p.pav || v === p.inr || v === p.schoon || v === p.energie)));
+    // Ook goed: de dagdelen per jaar los in de tabel in plaats van jaar 1 plus de groei
+    const dagdelenPerJaar = Array.from({ length: LOOPTIJD }, (_, t) => p.d1 + t * p.groei).every(heeftAbs);
+    const mist = nodig.filter(([l, v]) => !heeftAbs(v) && !(opgeteld.length && (v === p.pav || v === p.inr || v === p.schoon || v === p.energie))
+      && !(dagdelenPerJaar && l === 'extra dagdelen per jaar'));
     if (mist.length) { say('G5', 'fout', { detail: 'Niet gevonden: ' + mist.map(([l]) => l).join(', ') + '.' }); gFout = true; }
     if (!gFout) say('GOK', 'goed');
 
@@ -192,7 +205,8 @@
       const tv = C.num(C.cell(ws, 'E' + rij.totaal));
       if (tv !== null) {
         const eigen = ks.every(v => v !== null) ? ks.reduce((a, b) => a + b, 0) : null;
-        if (C.near(tv, m.totaal, 1) || (!kasOk && C.near(tv, eigen, 1))) { if (kasOk) say('TOK', 'goed'); }
+        if (C.near(tv, m.totaal, 1)) say('TOK', 'goed');
+        else if (!kasOk && C.near(tv, eigen, 1)) say('TD', 'goed', { detail: T.TD[1] });
         else say('TT', 'fout', { detail: `Jouw totaal: ${C.eur(tv)}.` });
       }
     }

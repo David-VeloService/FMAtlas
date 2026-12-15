@@ -51,3 +51,5 @@ maak('OK_ncw_afgerond', cel={'F43': "=ROUND('A kopie'!E39,0)", 'F44': "=ROUND('B
 maak('OK_tvt_tekst_nooit', cel={'E44': 'nooit'} if info['B']['tvt'] is None else {})
 maak('OK_toelichting_naast_grafiek', cel={'B52': None, 'L60': TEKST})
 maak('OK_andere_kopienaam', cel={})
+maak('OK_toelichting_anders', cel={'B52': 'Optie B weegt het zwaarst: de NCW daalt dan het meest. De BTP blijft onder de vier jaar die de zorggroep hanteert.'})
+maak('OK_labels_anders', cel={'B38': 'TVT basis', 'B39': 'NCW basis', 'B43': 'A. Onderhoud duurder', 'B44': 'B. Inhuur lager', 'B47': 'C. Maximale prijs per robot', 'B48': 'D. IRR'})

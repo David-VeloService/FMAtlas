@@ -52,6 +52,9 @@
     toelichting: 'GRAFIEK EN TOELICHTING',
   };
 
+  // Plek van de rijen in het sjabloon: de terugval als de student een label heeft weggehaald
+  const POS = { gegevens: 6, periode: 25, kasstroom: 33, tvtBasis: 38, ncwBasis: 39, basis: 42, A: 43, B: 44, C: 47, D: 48, toelichting: 50 };
+
   function sjabloon(p) {
     const S = root.FAXlsx.STYLE; const cells = {}; const merges = []; const rowHeights = {};
     const put = (a, v, s) => { cells[a] = { v, s }; };
@@ -145,15 +148,29 @@
     if (!ws) return { fatal: 'Ik vind het tabblad "Businesscase" niet meer. Laat het originele tabblad staan en werk in een kopie.', seed };
     const B = [];
     const say = (code, status, extra = {}) => { const [titel, hint, uitleg] = T[code]; B.push({ code, status, titel, hint, uitleg: extra.uitleg ?? uitleg, detail: extra.detail || '' }); };
-    const rij = {}; for (const k of Object.keys(LABEL)) rij[k] = C.findRow(ws, LABEL[k]);
-    const kwijt = ['tvtBasis', 'ncwBasis', 'A', 'B', 'C', 'D'].filter(k => !rij[k]);
-    if (kwijt.length) return { fatal: 'Ik kan de rijen ' + kwijt.map(k => '"' + LABEL[k] + '"').join(', ') + ' niet vinden. Laat de labels in kolom B van het sjabloon staan.', seed };
+    // Rijen terugvinden, ook als een label anders is geschreven of rijen zijn ingevoegd
+    const rPer = C.periodeRij(ws, COLS) || POS.periode;
+    const d = rPer - POS.periode;
+    const W = (label, woorden, niet, k, extra = {}) => ({ label, woorden, niet, standaard: POS[k] + (POS[k] > POS.periode ? d : 0), ...extra });
+    const rij = C.zoekRijen(ws, {
+      gegevens: W(LABEL.gegevens, /^gegevens/, null, 'gegevens', { tot: rPer - 1 }),
+      kasstroom: W(LABEL.kasstroom, /kasstroom|cash ?flow/, /tvt|terugverdien|cumul|contant/, 'kasstroom', { van: rPer + 1 }),
+      tvtBasis: W(LABEL.tvtBasis, /terugverdien|tvt|btp/, /kasstroom|cumul/, 'tvtBasis', { van: rPer + 1 }),
+      ncwBasis: W(LABEL.ncwBasis, /netto contante|ncw|nhw|npv/, null, 'ncwBasis', { van: rPer + 1 }),
+      A: W(LABEL.A, /onderhoud/, null, 'A', { van: POS.ncwBasis + d + 1 }),
+      B: W(LABEL.B, /inhuur/, null, 'B', { van: POS.ncwBasis + d + 1 }),
+      C: W(LABEL.C, /aanschaf|prijs/, null, 'C', { van: POS.ncwBasis + d + 1 }),
+      D: W(LABEL.D, /vermogenskosten|vkv|rente|irr|\bier\b/, null, 'D', { van: POS.ncwBasis + d + 1 }),
+      basis: W(LABEL.basis, /^basis/, null, 'basis', { van: POS.ncwBasis + d + 1 }),
+      toelichting: W(LABEL.toelichting, /toelichting|grafiek/, null, 'toelichting', { van: POS.ncwBasis + d + 1 }),
+    });
     const basisNcwCel = C.cell(ws, 'E' + rij.ncwBasis);
     if (basisNcwCel.f && basisNcwCel.v === null) return { fatal: 'De formules hebben nog geen uitkomst in het bestand. Open het in Excel, laat het rekenen en sla het daar op als .xlsx.', seed };
 
     // ── Basis ──
     const veranderd = [];
-    I4.GEGEVENS.forEach(([k, label], i) => { const r = C.findRow(ws, label) || 7 + i; const v = C.num(C.cell(ws, 'E' + r)); if (v === null || Math.abs(v - I4.gegevensWaarde(p, k)) > 1e-6) veranderd.push(label); });
+    const gl = I4.GEGEVENS.map(([k, label], i) => ({ k, label, want: I4.gegevensWaarde(p, k), standaard: rij.gegevens + 1 + i }));
+    veranderd.push(...C.gegevensRijen(ws, gl, rij.gegevens + 1, rij.gegevens + gl.length + 1).veranderd);
     if (veranderd.length) say('W1', 'let op', { detail: 'Veranderd: ' + veranderd.join(', ') + '.' });
     const tvtB = C.num(C.cell(ws, 'E' + rij.tvtBasis)), ncwB = C.num(basisNcwCel);
     if (!C.near(ncwB, a.basis.ncw, 2) || !C.near(tvtB, a.basis.tvt, 0.0101)) say('BW', 'fout', { detail: `Basis nu: TVT ${C.dec(tvtB)} jaar, NCW ${C.eur(ncwB)}. Hoort: TVT ${C.dec(a.basis.tvt)} jaar, NCW ${C.eur(a.basis.ncw)}.` });
@@ -227,8 +244,9 @@
       const t = C.norm(tekst);
       if (t.length < 40) say('TL0', 'fout');
       else {
-        const invloed = /(meeste|grootste|meer|minste|kleinste|grote|kleine) (invloed|impact|effect)|gevoelig|kwetsbaar|zwaarder|harder/.test(t);
-        const norm = /\bnorm|\beis\b|maxima|(4|vier) jaar|terugverdientijd|\btvt\b/.test(t);
+        // Ruim in woorden: "B weegt het zwaarst", "de NCW daalt het meest bij A", "A raakt de NCW harder"
+        const invloed = /(meest|meeste|grootst|groter|sterkst|sterker|zwaarst|zwaarder|minst|kleinst|meer|minder|grote|kleine) .{0,30}(invloed|impact|effect|gevolg|verschil|daling|verandering)|(invloed|impact|effect|gevolg|verschil|daling|verandering) .{0,30}(meest|grootst|groter|sterkst|sterker|zwaarst|zwaarder|kleinst|kleiner)|gevoelig|kwetsbaar|zwaarder|zwaarst|harder|het meest|het minst|het sterkst/.test(t);
+        const norm = /\bnorm|\beis\b|vereist|gewenst|maxim|termijn|(4|vier)(,0+)? jaar|terugverdien|\btvt\b|\bbtp\b/.test(t);
         if (!invloed) say('TL1', 'tip');
         if (!norm) say('TL2', 'tip');
         if (invloed && norm) say('TOK', 'goed');
